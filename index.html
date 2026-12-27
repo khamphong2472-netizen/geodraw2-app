@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#4f46e5">
+    <title>GeoDraw 2D & 3D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Prompt', 'Sarabun', 'sans-serif'] },
+                    colors: {
+                        brand: { 50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Prompt', 'Sarabun', sans-serif; overscroll-behavior: none; }
+        canvas { touch-action: none; }
+        .label-3d {
+            position: absolute; transform: translate(-50%, -50%);
+            pointer-events: auto; white-space: nowrap; cursor: text; user-select: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+    <header class="bg-white border-b border-slate-200 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0 z-30 shadow-sm">
+        <div class="flex items-center gap-2 min-w-0">
+            <div class="bg-gradient-to-br from-brand-500 to-blue-600 text-white w-9 h-9 rounded-xl shadow-sm shrink-0 flex items-center justify-center font-bold text-sm">
+                G
+            </div>
+            <div class="truncate">
+                <h1 class="font-bold text-slate-800 text-sm sm:text-lg leading-tight">GeoDraw 2D & 3D</h1>
+                <p class="text-[11px] text-slate-500 hidden sm:block">คำนวณและวาดรูปเรขาคณิตแบบ Interactive</p>
+            </div>
+        </div>
+        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 shrink-0">
+            <button id="mode2DBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-brand-700 shadow-sm">2D</button>
+            <button id="mode3DBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-slate-500 hover:text-slate-700">3D</button>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+            <select id="unitSelect" class="bg-slate-100 px-2 py-1.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-semibold text-brand-700">
+                <option value="ซม." selected>ซม.</option>
+                <option value="ม.">ม.</option>
+                <option value="มม.">มม.</option>
+                <option value="หน่วย">หน่วย</option>
+            </select>
+            <button id="toggleSidebarBtn" class="lg:hidden px-2.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-semibold shadow-sm">ตั้งค่า</button>
+        </div>
+    </header>
+
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+        <aside id="controlPanel" class="w-full lg:w-80 xl:w-96 bg-white border-r border-slate-200 overflow-y-auto shrink-0 z-40 h-full lg:static absolute inset-0 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <div class="flex lg:hidden items-center justify-between p-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+                <h2 class="font-semibold text-slate-800">ตั้งค่าและผลลัพธ์</h2>
+                <button id="closeSidebarBtn" class="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold">✕ ปิด</button>
+            </div>
+            <div class="p-4 space-y-4">
+                <div id="shapeSelector2D">
+                    <h2 class="text-xs font-semibold text-slate-400 uppercase mb-2">เลือกรูปทรง 2 มิติ</h2>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button data-shape2d="rectangle" class="shape2d-btn p-2.5 rounded-xl border-2 border-brand-500 bg-brand-50 text-brand-700 text-xs font-medium text-left">สี่เหลี่ยม</button>
+                        <button data-shape2d="triangle" class="shape2d-btn p-2.5 rounded-xl border-2 border-slate-100 bg-slate-50 text-slate-600 text-xs font-medium text-left">สามเหลี่ยม</button>
+                        <button data-shape2d="circle" class="shape2d-btn p-2.5 rounded-xl border-2 border-slate-100 bg-slate-50 text-slate-600 text-xs font-medium text-left">วงกลม</button>
+                        <button data-shape2d="trapezoid" class="shape2d-btn p-2.5 rounded-xl border-2 border-slate-100 bg-slate-50 text-slate-600 text-xs font-medium text-left">คางหมู</button>
+                    </div>
+                </div>
+                <div id="shapeSelector3D" class="hidden">
+                    <h2 class="text-xs font-semibold text-slate-400 uppercase mb-2">เลือกรูปทรง 3 มิติ</h2>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button data-shape3d="cuboid" class="shape3d-btn p-2.5 rounded-xl border-2 border-brand-500 bg-brand-50 text-brand-700 text-xs font-medium text-left">ทรงสี่เหลี่ยม</button>
+                        <button data-shape3d="cylinder" class="shape3d-btn p-2.5 rounded-xl border-2 border-slate-100 bg-slate-50 text-slate-600 text-xs font-medium text-left">ทรงกระบอก</button>
+                        <button data-shape3d="sphere" class="shape3d-btn p-2.5 rounded-xl border-2 border-slate-100 bg-slate-50 text-slate-600 text-xs font-medium text-left">ทรงกลม</button>
+                        <button data-shape3d="cone" class="shape3d-btn p-2.5 rounded-xl border-2 border-slate-100 bg-slate-50 text-slate-600 text-xs font-medium text-left">กรวย</button>
+                    </div>
+                </div>
+                <div id="numericInputsContainer" class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-3"></div>
+                <div class="bg-gradient-to-br from-brand-600 to-blue-700 rounded-2xl p-4 text-white shadow-md space-y-2">
+                    <h2 class="text-xs font-semibold text-indigo-100 uppercase">ผลการคำนวณเรียลไทม์</h2>
+                    <div id="resultsSummary" class="grid grid-cols-2 gap-2"></div>
+                    <div id="formulaDisplay" class="text-xs text-indigo-50 pt-2 border-t border-white/20"></div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 relative bg-slate-100 overflow-hidden min-h-[320px]">
+            <div id="toolbar2D" class="absolute top-3 left-3 z-10 flex gap-1.5 bg-white/95 p-1.5 rounded-xl border border-slate-200 shadow-sm">
+                <button id="toggleGridBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-brand-50 text-brand-700 border border-brand-200">กริด</button>
+                <button id="toggleLabelsBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-brand-50 text-brand-700 border border-brand-200">ป้ายตัวเลข</button>
+            </div>
+            <canvas id="canvas2D" class="w-full h-full block"></canvas>
+            <div id="viewport3D" class="w-full h-full hidden relative">
+                <div id="labels3D" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+            </div>
+            <div id="quickCalcBar" class="absolute bottom-3 left-3 right-3 z-10 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between text-xs font-semibold text-slate-700 lg:hidden">
+                <span id="quickResultText">พื้นที่: 96.00 ตร.ซม.</span>
+                <button id="openCalcBtn" class="text-brand-600 underline">แก้ขนาด</button>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const state = {
+            mode: '2d', unit: 'ซม.', showGrid: true, showLabels: true,
+            shape2d: 'rectangle', shape3d: 'cuboid',
+            params2d: { w: 12, h: 8, r: 6, base: 10, triH: 7, top: 6, bottom: 12, trapH: 6 },
+            params3d: { w: 10, d: 8, h: 6, r: 5, cylH: 10, coneR: 5, coneH: 9 }
+        };
+
+        const els = {
+            panel: document.getElementById('controlPanel'),
+            canvas2D: document.getElementById('canvas2D'),
+            viewport3D: document.getElementById('viewport3D'),
+            labels3D: document.getElementById('labels3D'),
+            toolbar2D: document.getElementById('toolbar2D'),
+            selector2D: document.getElementById('shapeSelector2D'),
+            selector3D: document.getElementById('shapeSelector3D'),
+            inputs: document.getElementById('numericInputsContainer'),
+            results: document.getElementById('resultsSummary'),
+            formula: document.getElementById('formulaDisplay'),
+            quickResult: document.getElementById('quickResultText'),
+            unit: document.getElementById('unitSelect')
+        };
+
+        let scene, camera, renderer, controls, mesh3D;
+        function init3D() {
+            if (typeof THREE === 'undefined') return;
+            const w = Math.max(300, els.viewport3D.clientWidth);
+            const h = Math.max(300, els.viewport3D.clientHeight);
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf1f5f9);
+            camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 1000);
+            camera.position.set(18, 16, 22);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(w, h);
+            els.viewport3D.appendChild(renderer.domElement);
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+            const dir = new THREE.DirectionalLight(0xffffff, 0.75);
+            dir.position.set(15, 25, 15);
+            scene.add(dir);
+            scene.add(new THREE.GridHelper(30, 30, 0xcbd5e1, 0xe2e8f0));
+            animate3D();
+        }
+
+        function rebuild3D() {
+            if (!scene) init3D();
+            if (!scene) return;
+            if (mesh3D) scene.remove(mesh3D);
+            const p = state.params3d;
+            let geo;
+            if (state.shape3d === 'cuboid') geo = new THREE.BoxGeometry(p.w, p.h, p.d);
+            else if (state.shape3d === 'cylinder') geo = new THREE.CylinderGeometry(p.r, p.r, p.cylH, 32);
+            else if (state.shape3d === 'sphere') geo = new THREE.SphereGeometry(p.r, 32, 24);
+            else geo = new THREE.ConeGeometry(p.coneR, p.coneH, 32);
+            const mat = new THREE.MeshStandardMaterial({ color: 0x4f46e5, transparent: true, opacity: 0.85, roughness: 0.35 });
+            mesh3D = new THREE.Mesh(geo, mat);
+            mesh3D.position.y = state.shape3d === 'sphere' ? p.r : (p.h || p.cylH || p.coneH) / 2;
+            mesh3D.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x1e1b4b })));
+            scene.add(mesh3D);
+            update3DLabels();
+        }
+
+        function update3DLabels() {
+            if (!mesh3D || !camera || !state.showLabels) {
+                els.labels3D.innerHTML = '';
+                return;
+            }
+            const p = state.params3d;
+            const items = state.shape3d === 'cuboid'
+                ? [{ text: `ก ${p.w}`, pos: new THREE.Vector3(0, 0, p.d / 2) }, { text: `ส ${p.h}`, pos: new THREE.Vector3(p.w / 2, p.h / 2, p.d / 2) }]
+                : state.shape3d === 'sphere'
+                ? [{ text: `r ${p.r}`, pos: new THREE.Vector3(p.r / 2, p.r, 0) }]
+                : [{ text: `r ${p.r || p.coneR}`, pos: new THREE.Vector3((p.r || p.coneR) / 2, 0, 0) }];
+
+            els.labels3D.innerHTML = '';
+            const vw = Math.max(1, els.viewport3D.clientWidth);
+            const vh = Math.max(1, els.viewport3D.clientHeight);
+            items.forEach(item => {
+                const v = item.pos.clone().project(camera);
+                const x = (v.x * 0.5 + 0.5) * vw;
+                const y = (-v.y * 0.5 + 0.5) * vh;
+                const div = document.createElement('div');
+                div.className = 'label-3d bg-white/95 text-slate-800 border border-slate-300 px-2 py-0.5 rounded-full text-xs font-semibold shadow';
+                div.style.left = `${x}px`; div.style.top = `${y}px`;
+                div.textContent = `${item.text} ${state.unit}`;
+                els.labels3D.appendChild(div);
+            });
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            if (state.mode === '3d' && renderer && scene && camera) {
+                controls.update();
+                renderer.render(scene, camera);
+                update3DLabels();
+            }
+        }
+
+        function renderControlsAndCalc() {
+            const u = state.unit;
+            let fields = [], formulaText = '';
+
+            if (state.mode === '2d') {
+                const p = state.params2d;
+                let area = 0, peri = 0;
+                if (state.shape2d === 'rectangle') {
+                    fields = [['w', 'กว้าง', p.w], ['h', 'ยาว/สูง', p.h]];
+                    area = p.w * p.h; peri = 2 * (p.w + p.h);
+                    formulaText = `พื้นที่ = ${p.w} × ${p.h} = ${area.toFixed(2)} ตร.${u}`;
+                } else if (state.shape2d === 'triangle') {
+                    fields = [['base', 'ฐาน', p.base], ['triH', 'สูง', p.triH]];
+                    area = 0.5 * p.base * p.triH; peri = p.base * 3;
+                    formulaText = `พื้นที่ = ½ × ${p.base} × ${p.triH} = ${area.toFixed(2)} ตร.${u}`;
+                } else if (state.shape2d === 'circle') {
+                    fields = [['r', 'รัศมี', p.r]];
+                    area = Math.PI * p.r * p.r; peri = 2 * Math.PI * p.r;
+                    formulaText = `พื้นที่ = π × ${p.r}² ≈ ${area.toFixed(2)} ตร.${u}`;
+                } else {
+                    fields = [['top', 'ด้านบน', p.top], ['bottom', 'ด้านล่าง', p.bottom], ['trapH', 'สูง', p.trapH]];
+                    area = 0.5 * (p.top + p.bottom) * p.trapH; peri = p.top + p.bottom + p.trapH * 2;
+                    formulaText = `พื้นที่ = ½ × (${p.top} + ${p.bottom}) × ${p.trapH} = ${area.toFixed(2)} ตร.${u}`;
+                }
+                els.results.innerHTML = `
+                    <div class="bg-white/15 rounded-xl p-2.5"><div class="text-[11px] opacity-80">พื้นที่</div><div class="text-lg font-bold">${area.toFixed(2)}</div></div>
+                    <div class="bg-white/15 rounded-xl p-2.5"><div class="text-[11px] opacity-80">เส้นรอบรูป</div><div class="text-lg font-bold">${peri.toFixed(2)}</div></div>`;
+                els.quickResult.textContent = `พื้นที่: ${area.toFixed(2)} ตร.${u} | รอบรูป: ${peri.toFixed(2)} ${u}`;
+                draw2D();
+            } else {
+                const p = state.params3d;
+                let vol = 0, surf = 0;
+                if (state.shape3d === 'cuboid') {
+                    fields = [['w', 'กว้าง', p.w], ['d', 'ลึก', p.d], ['h', 'สูง', p.h]];
+                    vol = p.w * p.d * p.h; surf = 2 * (p.w * p.d + p.w * p.h + p.d * p.h);
+                    formulaText = `ปริมาตร = ${p.w} × ${p.d} × ${p.h} = ${vol.toFixed(2)} ลบ.${u}`;
+                } else if (state.shape3d === 'cylinder') {
+                    fields = [['r', 'รัศมี', p.r], ['cylH', 'สูง', p.cylH]];
+                    vol = Math.PI * p.r * p.r * p.cylH; surf = 2 * Math.PI * p.r * (p.r + p.cylH);
+                    formulaText = `ปริมาตร = π × ${p.r}² × ${p.cylH} ≈ ${vol.toFixed(2)} ลบ.${u}`;
+                } else if (state.shape3d === 'sphere') {
+                    fields = [['r', 'รัศมี', p.r]];
+                    vol = (4 / 3) * Math.PI * Math.pow(p.r, 3); surf = 4 * Math.PI * p.r * p.r;
+                    formulaText = `ปริมาตร = 4/3 × π × ${p.r}³ ≈ ${vol.toFixed(2)} ลบ.${u}`;
+                } else {
+                    fields = [['coneR', 'รัศมีฐาน', p.coneR], ['coneH', 'สูง', p.coneH]];
+                    vol = (1 / 3) * Math.PI * p.coneR * p.coneR * p.coneH;
+                    surf = Math.PI * p.coneR * (p.coneR + Math.hypot(p.coneR, p.coneH));
+                    formulaText = `ปริมาตร = ⅓ × π × ${p.coneR}² × ${p.coneH} ≈ ${vol.toFixed(2)} ลบ.${u}`;
+                }
+                els.results.innerHTML = `
+                    <div class="bg-white/15 rounded-xl p-2.5"><div class="text-[11px] opacity-80">ปริมาตร</div><div class="text-lg font-bold">${vol.toFixed(2)}</div></div>
+                    <div class="bg-white/15 rounded-xl p-2.5"><div class="text-[11px] opacity-80">พื้นที่ผิว</div><div class="text-lg font-bold">${surf.toFixed(2)}</div></div>`;
+                els.quickResult.textContent = `ปริมาตร: ${vol.toFixed(2)} ลบ.${u} | ผิว: ${surf.toFixed(2)} ตร.${u}`;
+                rebuild3D();
+            }
+            els.formula.textContent = formulaText;
+
+            els.inputs.innerHTML = fields.map(([key, label, val]) => `
+                <div class="flex items-center justify-between gap-2">
+                    <label class="text-xs font-medium text-slate-600">${label} (${u})</label>
+                    <input type="number" min="1" step="0.5" value="${val}" data-key="${key}" class="param-input w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm text-right font-semibold">
+                </div>`).join('');
+            document.querySelectorAll('.param-input').forEach(inp => inp.addEventListener('input', e => {
+                const v = Math.max(0.5, parseFloat(e.target.value) || 1);
+                if (state.mode === '2d') state.params2d[e.target.dataset.key] = v;
+                else state.params3d[e.target.dataset.key] = v;
+                renderControlsAndCalc();
+            }));
+        }
+
+        function draw2D() {
+            const c = els.canvas2D;
+            const ctx = c.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            const w = Math.max(300, c.clientWidth || window.innerWidth);
+            const h = Math.max(300, c.clientHeight || (window.innerHeight - 60));
+            c.width = w * dpr;
+            c.height = h * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, w, h);
+
+            if (state.showGrid) {
+                ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1;
+                for (let x = 0; x < w; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+                for (let y = 0; y < h; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+            }
+
+            const cx = w / 2, cy = h / 2, scale = Math.min(w, h) / 28, p = state.params2d;
+            ctx.fillStyle = 'rgba(79, 70, 229, 0.16)';
+            ctx.strokeStyle = '#4f46e5'; ctx.lineWidth = 3;
+            ctx.beginPath();
+            if (state.shape2d === 'rectangle') {
+                ctx.rect(cx - p.w * scale / 2, cy - p.h * scale / 2, p.w * scale, p.h * scale);
+            } else if (state.shape2d === 'triangle') {
+                ctx.moveTo(cx, cy - p.triH * scale / 2);
+                ctx.lineTo(cx - p.base * scale / 2, cy + p.triH * scale / 2);
+                ctx.lineTo(cx + p.base * scale / 2, cy + p.triH * scale / 2);
+                ctx.closePath();
+            } else if (state.shape2d === 'circle') {
+                ctx.arc(cx, cy, p.r * scale, 0, Math.PI * 2);
+            } else {
+                ctx.moveTo(cx - p.top * scale / 2, cy - p.trapH * scale / 2);
+                ctx.lineTo(cx + p.top * scale / 2, cy - p.trapH * scale / 2);
+                ctx.lineTo(cx + p.bottom * scale / 2, cy + p.trapH * scale / 2);
+                ctx.lineTo(cx - p.bottom * scale / 2, cy + p.trapH * scale / 2);
+                ctx.closePath();
+            }
+            ctx.fill(); ctx.stroke();
+
+            if (state.showLabels) {
+                ctx.fillStyle = '#1e1b4b';
+                ctx.font = 'bold 13px Prompt, sans-serif';
+                ctx.textAlign = 'center';
+                const u = state.unit;
+                if (state.shape2d === 'rectangle') {
+                    ctx.fillText(`กว้าง ${p.w} ${u}`, cx, cy - p.h * scale / 2 - 10);
+                    ctx.fillText(`สูง ${p.h} ${u}`, cx, cy + p.h * scale / 2 + 20);
+                } else if (state.shape2d === 'triangle') {
+                    ctx.fillText(`ฐาน ${p.base} ${u}`, cx, cy + p.triH * scale / 2 + 20);
+                    ctx.fillText(`สูง ${p.triH} ${u}`, cx, cy);
+                } else if (state.shape2d === 'circle') {
+                    ctx.fillText(`รัศมี ${p.r} ${u}`, cx, cy);
+                } else {
+                    ctx.fillText(`บน ${p.top} ${u}`, cx, cy - p.trapH * scale / 2 - 10);
+                    ctx.fillText(`ล่าง ${p.bottom} ${u}`, cx, cy + p.trapH * scale / 2 + 20);
+                }
+            }
+        }
+
+        function setMode(m) {
+            state.mode = m;
+            const is2D = m === '2d';
+            document.getElementById('mode2DBtn').className = `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold ${is2D ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'}`;
+            document.getElementById('mode3DBtn').className = `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold ${!is2D ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500'}`;
+            els.selector2D.classList.toggle('hidden', !is2D);
+            els.selector3D.classList.toggle('hidden', is2D);
+            els.toolbar2D.classList.toggle('hidden', !is2D);
+            els.canvas2D.classList.toggle('hidden', !is2D);
+            els.viewport3D.classList.toggle('hidden', is2D);
+            els.panel.classList.add('-translate-x-full');
+            if (!is2D && renderer) {
+                const w = Math.max(300, els.viewport3D.clientWidth);
+                const h = Math.max(300, els.viewport3D.clientHeight);
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            }
+            renderControlsAndCalc();
+        }
+
+        document.getElementById('mode2DBtn').onclick = () => setMode('2d');
+        document.getElementById('mode3DBtn').onclick = () => setMode('3d');
+        els.unit.onchange = e => { state.unit = e.target.value; renderControlsAndCalc(); };
+        document.getElementById('toggleGridBtn').onclick = () => { state.showGrid = !state.showGrid; draw2D(); };
+        document.getElementById('toggleLabelsBtn').onclick = () => { state.showLabels = !state.showLabels; if (state.mode === '2d') draw2D(); else update3DLabels(); };
+        document.getElementById('toggleSidebarBtn').onclick = () => els.panel.classList.remove('-translate-x-full');
+        document.getElementById('openCalcBtn').onclick = () => els.panel.classList.remove('-translate-x-full');
+        document.getElementById('closeSidebarBtn').onclick = () => els.panel.classList.add('-translate-x-full');
+        document.querySelectorAll('.shape2d-btn').forEach(b => b.onclick = () => {
+            state.shape2d = b.dataset.shape2d;
+            document.querySelectorAll('.shape2d-btn').forEach(x => x.className = x.className.replace('border-brand-500 bg-brand-50 text-brand-700', 'border-slate-100 bg-slate-50 text-slate-600'));
+            b.className = b.className.replace('border-slate-100 bg-slate-50 text-slate-600', 'border-brand-500 bg-brand-50 text-brand-700');
+            renderControlsAndCalc();
+        });
+        document.querySelectorAll('.shape3d-btn').forEach(b => b.onclick = () => {
+            state.shape3d = b.dataset.shape3d;
+            document.querySelectorAll('.shape3d-btn').forEach(x => x.className = x.className.replace('border-brand-500 bg-brand-50 text-brand-700', 'border-slate-100 bg-slate-50 text-slate-600'));
+            b.className = b.className.replace('border-slate-100 bg-slate-50 text-slate-600', 'border-brand-500 bg-brand-50 text-brand-700');
+            renderControlsAndCalc();
+        });
+        window.addEventListener('resize', () => {
+            if (state.mode === '2d') draw2D();
+            else if (renderer && camera) {
+                const w = Math.max(300, els.viewport3D.clientWidth);
+                const h = Math.max(300, els.viewport3D.clientHeight);
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            }
+        });
+        renderControlsAndCalc();
+    </script>
+</body>
+</html>
